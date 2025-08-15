@@ -25,8 +25,20 @@ function rearrangeUrls(urls: string[]) {
 async function getDataFromGoogle(search: string) {
   try {
     const browser = await puppeteer.launch({
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      headless: false,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-blink-features=AutomationControlled',
+        '--disable-infobars',
+        '--disable-extensions',
+        '--disable-extensions',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--ignore-certificate-errors',
+        '--ignore-ssl-errors'
+      ],
       executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome",
     });
     const page = await browser.newPage();
@@ -73,8 +85,20 @@ async function getDataFromGoogle(search: string) {
 export async function getSiteData(url: string) {
   try {
     const browser = await puppeteer.launch({
-      headless: true,
-      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+      headless: false,
+      args: [
+        '--no-sandbox',
+        '--disable-setuid-sandbox',
+        '--disable-blink-features=AutomationControlled',
+        '--disable-infobars',
+        '--disable-extensions',
+        '--disable-extensions',
+        '--disable-gpu',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--ignore-certificate-errors',
+        '--ignore-ssl-errors'
+      ],
       executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome",
     });
     const page = await browser.newPage();

@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { NextRequest, NextResponse } from "next/server";
 import puppeteer from "puppeteer-core";
 import { parseString } from "xml2js";
+import fs from "fs";
 
 interface Body {
   websiteLink: string;
@@ -10,12 +11,35 @@ interface Body {
 
 export async function POST(req: NextRequest) {
   const browser = await puppeteer.launch({
-    headless: true,
-    args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    headless: false,
+    args: [
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-blink-features=AutomationControlled',
+      '--disable-infobars',
+      '--disable-extensions',
+      '--disable-extensions',
+      '--disable-gpu',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--ignore-certificate-errors',
+      '--ignore-ssl-errors'
+    ],
     executablePath: process.env.CHROME_BIN || "/usr/bin/google-chrome",
   });
-  const page = await browser.newPage();
 
+
+  const page = await browser.newPage();
+  let transcriptRequestUrl = "";
+  let timedTextUrls: string[] = [];
+  page.on('request', request => {
+    const url = request.url();
+    fs.appendFileSync("youtube2.log", `Request URL :: ${request.url()}\n`);
+    timedTextUrls.push(url);
+    
+  });
+
+  
   try {
     if (!req.body) {
       return NextResponse.json("No request body found", { status: 400 });
@@ -38,13 +62,19 @@ export async function POST(req: NextRequest) {
     }
 
     const manner = body.manner;
-    const link = body.websiteLink;
-
+    const link = body.websiteLink + '&cc_load_policy=1&hl=en&cc_lang_pref=en';
+    console.log("Website Requested Link: ", link);
     await page.goto(link, {
+      // timeout for 10 seconds
+      timeout: 50000,
       waitUntil: "networkidle2",
     });
 
     const html = await page.content();
+    // console.log("HTML Content: ", html);
+    // save html string in text file 
+    fs.writeFileSync("youtube.html", html);
+    console.log("All Time urls : ", timedTextUrls);
 
     await page.waitForSelector("#above-the-fold");
     const title = await page.evaluate(() => {
@@ -54,14 +84,14 @@ export async function POST(req: NextRequest) {
       return selector.innerText;
     });
 
-    console.log(title);
+    // console.log(title);
 
     await page.waitForSelector("#text");
     const creator = await page.evaluate(() => {
       const selector = document.querySelector("#text a") as HTMLElement;
       return selector.innerText;
     });
-    console.log(creator);
+    console.log("Creator : ", creator);
 
     const regex =
       /\{"captionTracks":\[(.*,)?(\{"baseUrl":"https:\/\/www\.youtube\.com\/api\/timedtext\?v=.*\}?"),"name":\{"simpleText":"English.*?\}/;
@@ -70,6 +100,7 @@ export async function POST(req: NextRequest) {
       "[" + captionsJSON![2] + "}".replace(/\\\//g, "/") + "]"
     );
 
+    console.log("Captions Object: ", captionsObject);
     // console.log(captionsObject[0].baseUrl);
 
     const caption = await browser.newPage();
@@ -79,7 +110,7 @@ export async function POST(req: NextRequest) {
       const body = document.querySelector("body");
       return body ? body.innerText : null;
     });
-
+    console.log("Caption Text: ", captionText);
     let parsedCaption;
     const xml = captionText?.replace(
       "This XML file does not appear to have any style information associated with it. The document tree is shown below.\n\n",
@@ -104,7 +135,7 @@ export async function POST(req: NextRequest) {
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
     const model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.0-flash",
       systemInstruction: details[manner],
     });
 
@@ -124,3 +155,4 @@ export async function POST(req: NextRequest) {
     await browser.close();
   }
 }
+
